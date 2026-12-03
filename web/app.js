@@ -182,7 +182,7 @@
     var pin = '';
     vista.innerHTML = '<div class="login entra">' +
       '<div class="logos"><img src="img/logo-rio.png" alt="FRUTAS Y VERDURAS RÍO"><img src="img/logo-salitrero.png" alt="HORTALIZAS EL SALITRERO"></div>' +
-      '<div class="titulo-login">SUBVENCIONES</div><div class="sub">TECLEA TU PIN</div>' +
+      '<div class="titulo-login">SUBVENCIONES</div><div class="sub">TECLEA TU PIN<span class="solo-ordenador"> (TAMBIÉN CON EL TECLADO)</span></div>' +
       '<div class="puntos" id="puntos"><i></i><i></i><i></i><i></i></div>' +
       '<div class="teclado" id="teclado"></div></div>';
     $('#teclado').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) {
@@ -196,19 +196,33 @@
       aviso(err.message === 'Failed to fetch' ? 'HACE FALTA COBERTURA PARA ENTRAR LA PRIMERA VEZ' : err.message);
     }
     function entrar(sesion) {
+      document.onkeydown = null;
       S.sesion = sesion; LS.set('sesion', sesion); LS.set('ultimoNombre', sesion.nombre);
       aviso('HOLA, ' + sesion.nombre); ir('radar'); sincronizar();
     }
-    $('#teclado').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b || b.classList.contains('vacio-t')) return;
+    function pulsar(k) {
+      if ($('.login').classList.contains('cargando')) return;
       vibrar(8);
-      var k = b.dataset.k;
+      var b = $('#teclado button[data-k="' + k + '"]');
+      if (b) { b.classList.add('pulsado'); setTimeout(function () { b.classList.remove('pulsado'); }, 150); }
       if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
       pintarPin();
       if (pin.length === 4) {
         $('.login').classList.add('cargando');
         loginConPin(pin).then(entrar, fallo);
       }
+    }
+    $('#teclado').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b || b.classList.contains('vacio-t')) return;
+      pulsar(b.dataset.k);
+    };
+    // En el ordenador también vale el teclado: números (arriba o teclado numérico),
+    // Retroceso o Supr para borrar y Esc para empezar de nuevo.
+    document.onkeydown = function (e) {
+      if (S.sesion || !$('#teclado') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pulsar(e.key); }
+      else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); pulsar('⌫'); }
+      else if (e.key === 'Escape') { pin = ''; pintarPin(); }
     };
   }
 

@@ -241,7 +241,9 @@ textarea.campo:focus { border-color: var(--ambar); }
 .teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
 .teclado button { height: 66px; border-radius: 22px; border: 1px solid var(--borde); background: var(--cristal); font-size: 28px; font-weight: 800;
   backdrop-filter: blur(14px); transition: transform .15s, background .15s; }
-.teclado button:active { transform: scale(.92); background: rgba(255, 181, 4, .25); }
+.teclado button:active, .teclado button.pulsado { transform: scale(.92); background: rgba(255, 181, 4, .25); }
+.solo-ordenador { display: none; }
+@media (hover: hover) and (pointer: fine) { .solo-ordenador { display: inline; } }
 .teclado button.vacio-t { visibility: hidden; }
 .campo-url { width: 100%; padding: 16px; border-radius: 18px; border: 1px solid var(--borde); background: var(--cristal); font-size: 14px;
   text-transform: none; outline: none; }
