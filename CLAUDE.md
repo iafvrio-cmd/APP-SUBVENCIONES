@@ -9,3 +9,5 @@
 - Al cambiar archivos de `web/`, subir `VERSION` en `web/sw.js` para que los móviles cojan la versión nueva.
 - El repositorio es PÚBLICO: nunca subir PIN, NIF, correos, tokens de Telegram ni datos internos de las empresas. Esos datos viven en la hoja de Google.
 - Zona: Arico y Granadilla de Abona (Tenerife, Canarias). Cultivos: pimiento, calabacín, berenjena, tomate, col, repollo, papa; a veces sandía, melón, cebolla.
+- CAMBIOS EN LA HOJA: los hace Claude directamente con el conector de Google Sheets (buscar en Drive la hoja "APP SUBVENCIONES", la que lleva el script). No pedir al usuario que ejecute menús ni código para modificar la hoja.
+- La app ya apunta al servidor publicado (`web/config.js`). Si se cambia el código del servidor, el usuario pega el .gs nuevo y crea una versión nueva de la implementación (la URL no cambia).

@@ -76,6 +76,27 @@ function asegurarDisparador_() {
   return hora;
 }
 
+/**
+ * Si falta la búsqueda diaria, la pone sola.
+ *
+ * Se llama en cada petición de la app, así nadie tiene que acordarse de usar
+ * el menú. Para no mirar los disparadores en cada petición, se apunta en la
+ * caché durante 6 horas que ya está comprobado.
+ */
+function asegurarDisparadorSiFalta_() {
+  try {
+    var cache = CacheService.getScriptCache();
+    if (cache.get('DISPARADOR_OK')) return;
+    if (!hayDisparador_()) {
+      asegurarDisparador_();
+      registrar_('SERVIDOR', 'ACTIVA LA BÚSQUEDA DIARIA', 'A LAS ' + ajuste_('HORA_BUSQUEDA', 7) + ':00');
+    }
+    cache.put('DISPARADOR_OK', '1', 21600);
+  } catch (e) {
+    console.error('No se pudo poner la búsqueda diaria: ' + e);
+  }
+}
+
 function hayDisparador_() {
   return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'buscarDiario'; });
 }

@@ -72,7 +72,7 @@
  * Sirve para contestar sin adivinar: ¿está pegada la versión nueva o la de
  * antes? Sale en "Ver estado de la configuración".
  */
-var VERSION_CODIGO = '2026-12-03 08:26';
+var VERSION_CODIGO = '2026-12-03 08:38';
 
 var NOMBRE_APP = 'APP-SUBVENCIONES';
 var NOMBRE_MENU = '💶 APP-SUBVENCIONES';
@@ -731,7 +731,10 @@ function json_(obj) {
 function doGet(e) {
   try {
     var accion = (e && e.parameter && e.parameter.action) || 'ping';
-    if (accion === 'ping') return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
+    if (accion === 'ping') {
+      asegurarDisparadorSiFalta_();
+      return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
+    }
     return atender_(e.parameter || {});
   } catch (err) {
     console.error(err);
@@ -751,6 +754,7 @@ function doPost(e) {
 
 function atender_(p) {
   try {
+    asegurarDisparadorSiFalta_();
     switch (p.action) {
       case 'ping':
         return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
@@ -863,6 +867,27 @@ function asegurarDisparador_() {
   var hora = Math.max(0, Math.min(23, Number(ajuste_('HORA_BUSQUEDA', 7)) || 7));
   ScriptApp.newTrigger('buscarDiario').timeBased().everyDays(1).atHour(hora).inTimezone(zonaHoraria_()).create();
   return hora;
+}
+
+/**
+ * Si falta la búsqueda diaria, la pone sola.
+ *
+ * Se llama en cada petición de la app, así nadie tiene que acordarse de usar
+ * el menú. Para no mirar los disparadores en cada petición, se apunta en la
+ * caché durante 6 horas que ya está comprobado.
+ */
+function asegurarDisparadorSiFalta_() {
+  try {
+    var cache = CacheService.getScriptCache();
+    if (cache.get('DISPARADOR_OK')) return;
+    if (!hayDisparador_()) {
+      asegurarDisparador_();
+      registrar_('SERVIDOR', 'ACTIVA LA BÚSQUEDA DIARIA', 'A LAS ' + ajuste_('HORA_BUSQUEDA', 7) + ':00');
+    }
+    cache.put('DISPARADOR_OK', '1', 21600);
+  } catch (e) {
+    console.error('No se pudo poner la búsqueda diaria: ' + e);
+  }
 }
 
 function hayDisparador_() {

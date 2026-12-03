@@ -15,7 +15,10 @@ function json_(obj) {
 function doGet(e) {
   try {
     var accion = (e && e.parameter && e.parameter.action) || 'ping';
-    if (accion === 'ping') return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
+    if (accion === 'ping') {
+      asegurarDisparadorSiFalta_();
+      return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
+    }
     return atender_(e.parameter || {});
   } catch (err) {
     console.error(err);
@@ -35,6 +38,7 @@ function doPost(e) {
 
 function atender_(p) {
   try {
+    asegurarDisparadorSiFalta_();
     switch (p.action) {
       case 'ping':
         return json_({ ok: true, servicio: NOMBRE_APP, version: VERSION_CODIGO, hora: iso_() });
