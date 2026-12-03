@@ -54,6 +54,20 @@ function avisar_(lista) {
   enviarTelegram_(texto);
 }
 
+/** Avisa de que alguien está probando PIN: la entrada queda cerrada un rato. */
+function avisarBloqueo_() {
+  var texto = '⚠️ APP-SUBVENCIONES\n' + INTENTOS_MAX + ' PIN INCORRECTOS SEGUIDOS. LA ENTRADA QUEDA CERRADA ' +
+    MINUTOS_BLOQUEO + ' MINUTOS. SI NO HABÉIS SIDO VOSOTROS, AVISAD A JOSÉ.';
+  registrar_('SERVIDOR', 'BLOQUEO POR PIN', INTENTOS_MAX + ' FALLOS');
+  try {
+    var correos = correosDeAviso_();
+    if (correos) MailApp.sendEmail(correos, NOMBRE_APP + ': ENTRADA BLOQUEADA', texto);
+    enviarTelegram_(texto);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 /** Menú: manda un aviso de prueba por correo y por Telegram. */
 function probarAvisos() {
   var texto = '💶 APP-SUBVENCIONES\nAVISO DE PRUEBA. SI LEES ESTO, LOS AVISOS FUNCIONAN.';

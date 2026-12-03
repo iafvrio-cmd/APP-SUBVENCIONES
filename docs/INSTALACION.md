@@ -25,7 +25,7 @@ Las instrucciones están también al principio del propio fichero.
 
 | QUIERO… | QUÉ HAGO |
 |---|---|
-| Añadir una persona | Pestaña USUARIOS: NOMBRE y PIN de 4 números. El PIN se oculta solo. |
+| Añadir una persona | Pestaña USUARIOS: NOMBRE y un PIN de 4 números DISTINTO al de los demás (en la app se entra sólo con el PIN). |
 | Quitar a una persona | Pestaña USUARIOS: NO en la columna ACTIVO. |
 | Cambiar quién recibe el correo | Menú → 2. Configurar avisos (o AJUSTES → AVISAR_EMAIL). |
 | Buscar ayudas ya mismo | Menú → 3. Buscar ayudas nuevas ahora (o en la app: MÁS → BUSCAR). |

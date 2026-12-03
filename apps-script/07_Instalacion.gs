@@ -147,6 +147,7 @@ function verEstado() {
   });
   var usuarios = usuarios_();
   var sinPin = usuarios.filter(function (u) { return !u.pin; }).map(function (u) { return u.nombre; });
+  var repetidos = pinsRepetidos_();
   var url = '';
   try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
 
@@ -161,6 +162,7 @@ function verEstado() {
     'Último fallo de Telegram: ' + (getProp_(PROP.TELEGRAM_ERROR) || '—'),
     '',
     'Usuarios activos: ' + usuarios.length + (sinPin.length ? ' (⚠️ sin PIN: ' + sinPin.join(', ') + ')' : ''),
+    'PIN repetidos: ' + (repetidos.length ? '⚠️ ' + repetidos.join(' · ') + ' (cada persona necesita uno distinto)' : '✅ ninguno'),
     'Ayudas en la hoja: ' + ayudas.length
   ];
   Object.keys(cuenta).sort().forEach(function (k) { lineas.push('  · ' + k + ': ' + cuenta[k]); });
@@ -177,7 +179,7 @@ function crearLeeme_() {
     [''],
     ['PESTAÑAS'],
     ['AYUDAS: una fila por convocatoria. ESTADO, EMPRESA y NOTAS se cambian desde la app o aquí a mano.'],
-    ['USUARIOS: quién entra en la app. Escribe NOMBRE y un PIN de 4 números; el PIN se oculta solo. NO en ACTIVO para quitar a alguien.'],
+    ['USUARIOS: quién entra en la app. NOMBRE y un PIN de 4 números, DISTINTO para cada persona: en la app se entra sólo con el PIN. El PIN se oculta solo. NO en ACTIVO para quitar a alguien.'],
     ['REGISTRO: quién cambió qué y cuándo. No hace falta tocarla.'],
     ['AJUSTES: correo de los avisos y hora de la búsqueda. ULTIMA_BUSQUEDA no se toca.'],
     [''],

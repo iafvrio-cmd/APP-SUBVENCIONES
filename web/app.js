@@ -179,51 +179,59 @@
     $('#menu').hidden = true;
     pararRadar();
     if (!S.servidor && !S.demo) return vConfigurar();
-    var sel = LS.get('ultimoUsuario', '');
     var pin = '';
     vista.innerHTML = '<div class="login entra">' +
       '<div class="logos"><img src="img/logo-rio.png" alt="FRUTAS Y VERDURAS RÍO"><img src="img/logo-salitrero.png" alt="HORTALIZAS EL SALITRERO"></div>' +
-      '<div class="titulo-login">SUBVENCIONES</div><div class="sub">¿QUIÉN ERES?</div>' +
-      '<div class="usuarios" id="usuarios"></div>' +
+      '<div class="titulo-login">SUBVENCIONES</div><div class="sub">TECLEA TU PIN</div>' +
       '<div class="puntos" id="puntos"><i></i><i></i><i></i><i></i></div>' +
       '<div class="teclado" id="teclado"></div></div>';
-    function pintarUsuarios() {
-      var lista = S.usuarios.length ? S.usuarios : ['…'];
-      $('#usuarios').innerHTML = lista.map(function (u) {
-        return '<button data-u="' + esc(u) + '" class="' + (u === sel ? 'sel' : '') + '"><span class="ini">' + esc(u.charAt(0)) + '</span>' + esc(u) + '</button>';
-      }).join('');
-    }
-    pintarUsuarios();
-    api('usuarios').then(function (r) { S.usuarios = r.usuarios; LS.set('usuarios', r.usuarios); pintarUsuarios(); })
-      .catch(function () { if (!S.usuarios.length) aviso('SIN CONEXIÓN: NO SE PUEDEN CARGAR LOS USUARIOS'); });
-    $('#usuarios').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b || b.dataset.u === '…') return;
-      sel = b.dataset.u; pin = ''; pintarPin(); pintarUsuarios(); vibrar();
-    };
     $('#teclado').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(function (k) {
-      return '<button class="' + (k === '' ? 'vacio-t' : '') + '" data-k="' + k + '">' + k + '</button>';
+      return '<button class="' + (k === '' ? 'vacio-t' : '') + '" data-k="' + k + '" aria-label="' + (k === '⌫' ? 'BORRAR' : k) + '">' + k + '</button>';
     }).join('');
     function pintarPin() { $$('#puntos i').forEach(function (i, n) { i.classList.toggle('lleno', n < pin.length); }); }
+    function fallo(err) {
+      $('.login').classList.remove('cargando');
+      pin = ''; pintarPin(); vibrar([60, 40, 60]);
+      var p = $('#puntos'); p.classList.remove('error'); void p.offsetWidth; p.classList.add('error');
+      aviso(err.message === 'Failed to fetch' ? 'HACE FALTA COBERTURA PARA ENTRAR LA PRIMERA VEZ' : err.message);
+    }
+    function entrar(sesion) {
+      S.sesion = sesion; LS.set('sesion', sesion); LS.set('ultimoNombre', sesion.nombre);
+      aviso('HOLA, ' + sesion.nombre); ir('radar'); sincronizar();
+    }
     $('#teclado').onclick = function (e) {
-      var b = e.target.closest('button'); if (!b) return;
+      var b = e.target.closest('button'); if (!b || b.classList.contains('vacio-t')) return;
       vibrar(8);
-      if (!sel) { aviso('PRIMERO TOCA TU NOMBRE'); return; }
       var k = b.dataset.k;
       if (k === '⌫') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
       pintarPin();
       if (pin.length === 4) {
         $('.login').classList.add('cargando');
-        api('login', { nombre: sel, pin: pin }).then(function (r) {
-          S.sesion = r.sesion; LS.set('sesion', r.sesion); LS.set('ultimoUsuario', sel);
-          aviso('HOLA, ' + r.sesion.nombre); ir('radar'); sincronizar();
-        }).catch(function (err) {
-          $('.login').classList.remove('cargando');
-          pin = ''; pintarPin(); vibrar([60, 40, 60]);
-          var p = $('#puntos'); p.classList.remove('error'); void p.offsetWidth; p.classList.add('error');
-          aviso(err.message === 'Failed to fetch' ? 'HACE FALTA COBERTURA PARA ENTRAR LA PRIMERA VEZ' : err.message);
-        });
+        loginConPin(pin).then(entrar, fallo);
       }
     };
+  }
+
+  /* Entra sólo con el PIN. Si el servidor todavía es la versión anterior
+     (la que pedía el nombre), prueba con cada nombre. Se quitará más adelante. */
+  function loginConPin(pin) {
+    return api('ping').then(function (r) {
+      var antiguo = !r.version || r.version <= '2026-12-03 08:38';
+      if (!antiguo) return api('login', { pin: pin }).then(function (x) { return x.sesion; });
+      return api('usuarios').then(function (u) {
+        // Primero el último que entró en este móvil, para no gastar intentos de los demás.
+        var ultimo = LS.get('ultimoNombre', '');
+        var nombres = (u.usuarios || []).slice().sort(function (x, y) { return (y === ultimo) - (x === ultimo); });
+        var probar = function (i) {
+          if (i >= nombres.length) return Promise.reject(new Error('PIN INCORRECTO'));
+          return api('login', { nombre: nombres[i], pin: pin }).then(function (x) { return x.sesion; }, function (err) {
+            if (!/PIN INCORRECTO/.test(err.message)) throw err;
+            return probar(i + 1);
+          });
+        };
+        return probar(0);
+      });
+    });
   }
 
   function vConfigurar() {
@@ -527,7 +535,9 @@
           return '<button data-p="' + p + '" class="' + cls + '">' + (i < idx && idx <= 4 ? '✓ ' : '') + p + '</button>'; }).join('') + '</div>' +
         '<h2>¿PARA QUÉ EMPRESA?</h2><div class="empresas" id="emp">' +
         [['RÍO', 'img/logo-rio.png'], ['SALITRERO', 'img/logo-salitrero.png'], ['LAS DOS', '']].map(function (e) {
-          return '<button data-e="' + e[0] + '" class="' + (a.empresa === e[0] ? 'sel' : '') + '">' + (e[1] ? '<img src="' + e[1] + '" alt="">' : '<span style="font-size:30px;height:38px">⇄</span>') + e[0] + '</button>'; }).join('') + '</div>' +
+          var dibujo = e[1] ? '<img src="' + e[1] + '" alt="">' :
+            '<span class="dos-logos"><img src="img/logo-rio.png" alt=""><img src="img/logo-salitrero.png" alt=""></span>';
+          return '<button data-e="' + e[0] + '" class="' + (a.empresa === e[0] ? 'sel' : '') + '">' + dibujo + e[0] + '</button>'; }).join('') + '</div>' +
         '<h2>NOTAS DEL EQUIPO</h2><textarea class="campo" id="notas" placeholder="Apuntes, documentos que faltan, a quién llamar...">' + esc(a.notas) + '</textarea>' +
         '<div class="enlaces"><a class="boton" target="_blank" rel="noopener" href="' + esc(a.urlBdns) + '">VER CONVOCATORIA ↗</a>' +
         (a.urlBases ? '<a class="boton sec" target="_blank" rel="noopener" href="' + esc(a.urlBases) + '">BASES ↗</a>' : '<button class="boton sec" data-cerrar>CERRAR</button>') + '</div>';

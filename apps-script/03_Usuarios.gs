@@ -1,9 +1,11 @@
 /**
  * Usuarios y PIN.
  *
- * El PIN se escribe a mano en la pestaña USUARIOS y se cambia solo por su
- * versión cifrada (empieza por #), así nadie lo ve después en la hoja.
- * Tras INTENTOS_MAX fallos seguidos, ese usuario queda bloqueado unos minutos.
+ * Cada persona tiene su PIN y se entra SÓLO con el PIN: el PIN dice quién es.
+ * Por eso dos personas no pueden tener el mismo PIN ("Ver estado" lo avisa).
+ *
+ * El PIN se escribe en la pestaña USUARIOS y se cambia solo por su versión
+ * cifrada (empieza por #), así nadie lo ve después en la hoja.
  */
 
 function sal_() {
@@ -48,23 +50,39 @@ function usuarios_() {
 
 function login_(nombre, pin) {
   protegerPins_();
-  nombre = String(nombre || '').toUpperCase().trim();
   var cache = CacheService.getScriptCache();
-  var claveIntentos = 'INTENTOS_' + nombre;
-  var intentos = Number(cache.get(claveIntentos) || 0);
-  if (intentos >= INTENTOS_MAX) throw new Error('DEMASIADOS INTENTOS. ESPERA ' + MINUTOS_BLOQUEO + ' MINUTOS.');
+  var fallos = Number(cache.get('FALLOS_PIN') || 0);
+  if (fallos >= INTENTOS_MAX) throw new Error('DEMASIADOS INTENTOS. ESPERA ' + MINUTOS_BLOQUEO + ' MINUTOS.');
 
-  var u = usuarios_().filter(function (x) { return x.nombre === nombre; })[0];
-  if (!u || !u.pin || u.pin !== hashPin_(pin)) {
-    cache.put(claveIntentos, String(intentos + 1), MINUTOS_BLOQUEO * 60);
+  // El nombre ya no hace falta; si llega (app antigua), tiene que cuadrar.
+  nombre = String(nombre || '').toUpperCase().trim();
+  var cifrado = hashPin_(pin);
+  var u = usuarios_().filter(function (x) {
+    return x.pin && x.pin === cifrado && (!nombre || x.nombre === nombre);
+  })[0];
+
+  if (!u) {
+    cache.put('FALLOS_PIN', String(fallos + 1), MINUTOS_BLOQUEO * 60);
+    if (fallos + 1 >= INTENTOS_MAX) avisarBloqueo_();
     throw new Error('PIN INCORRECTO');
   }
-  cache.remove(claveIntentos);
+  cache.remove('FALLOS_PIN');
 
   var token = Utilities.getUuid();
-  setProp_('SESION_' + token, JSON.stringify({ nombre: nombre, caduca: Date.now() + DIAS_SESION * 864e5 }));
-  registrar_(nombre, 'ENTRA EN LA APP', '');
-  return { token: token, nombre: nombre };
+  setProp_('SESION_' + token, JSON.stringify({ nombre: u.nombre, caduca: Date.now() + DIAS_SESION * 864e5 }));
+  registrar_(u.nombre, 'ENTRA EN LA APP', '');
+  return { token: token, nombre: u.nombre };
+}
+
+/** Nombres de las personas que comparten PIN (no debería haber ninguna). */
+function pinsRepetidos_() {
+  var vistos = {}, repetidos = [];
+  usuarios_().forEach(function (u) {
+    if (!u.pin) return;
+    if (vistos[u.pin]) repetidos.push(vistos[u.pin] + ' y ' + u.nombre);
+    else vistos[u.pin] = u.nombre;
+  });
+  return repetidos;
 }
 
 function usuarioDeToken_(token) {

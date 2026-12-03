@@ -58,8 +58,11 @@ var ESTADOS = ['NUEVA', 'VISTA', 'INTERESA', 'EN PREPARACIÓN', 'PRESENTADA', 'C
 var EDITABLES = { estado: 'ESTADO', empresa: 'EMPRESA', notas: 'NOTAS' };
 
 var DIAS_SESION = 90;
-var INTENTOS_MAX = 5;
-var MINUTOS_BLOQUEO = 15;
+// Se entra sólo con el PIN, así que los fallos se cuentan para todos juntos:
+// tras INTENTOS_MAX PIN incorrectos seguidos, nadie entra durante MINUTOS_BLOQUEO
+// y se avisa por correo/Telegram.
+var INTENTOS_MAX = 10;
+var MINUTOS_BLOQUEO = 30;
 
 var PROP = {
   TELEGRAM_TOKEN: 'TELEGRAM_TOKEN',

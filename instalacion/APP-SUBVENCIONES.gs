@@ -72,7 +72,7 @@
  * Sirve para contestar sin adivinar: ¿está pegada la versión nueva o la de
  * antes? Sale en "Ver estado de la configuración".
  */
-var VERSION_CODIGO = '2026-12-03 08:38';
+var VERSION_CODIGO = '2026-12-03 09:17';
 
 var NOMBRE_APP = 'APP-SUBVENCIONES';
 var NOMBRE_MENU = '💶 APP-SUBVENCIONES';
@@ -114,8 +114,11 @@ var ESTADOS = ['NUEVA', 'VISTA', 'INTERESA', 'EN PREPARACIÓN', 'PRESENTADA', 'C
 var EDITABLES = { estado: 'ESTADO', empresa: 'EMPRESA', notas: 'NOTAS' };
 
 var DIAS_SESION = 90;
-var INTENTOS_MAX = 5;
-var MINUTOS_BLOQUEO = 15;
+// Se entra sólo con el PIN, así que los fallos se cuentan para todos juntos:
+// tras INTENTOS_MAX PIN incorrectos seguidos, nadie entra durante MINUTOS_BLOQUEO
+// y se avisa por correo/Telegram.
+var INTENTOS_MAX = 10;
+var MINUTOS_BLOQUEO = 30;
 
 var PROP = {
   TELEGRAM_TOKEN: 'TELEGRAM_TOKEN',
@@ -458,9 +461,11 @@ function buscarSubvenciones_(http, desde, hoy, yaConocidas) {
 /**
  * Usuarios y PIN.
  *
- * El PIN se escribe a mano en la pestaña USUARIOS y se cambia solo por su
- * versión cifrada (empieza por #), así nadie lo ve después en la hoja.
- * Tras INTENTOS_MAX fallos seguidos, ese usuario queda bloqueado unos minutos.
+ * Cada persona tiene su PIN y se entra SÓLO con el PIN: el PIN dice quién es.
+ * Por eso dos personas no pueden tener el mismo PIN ("Ver estado" lo avisa).
+ *
+ * El PIN se escribe en la pestaña USUARIOS y se cambia solo por su versión
+ * cifrada (empieza por #), así nadie lo ve después en la hoja.
  */
 
 function sal_() {
@@ -505,23 +510,39 @@ function usuarios_() {
 
 function login_(nombre, pin) {
   protegerPins_();
-  nombre = String(nombre || '').toUpperCase().trim();
   var cache = CacheService.getScriptCache();
-  var claveIntentos = 'INTENTOS_' + nombre;
-  var intentos = Number(cache.get(claveIntentos) || 0);
-  if (intentos >= INTENTOS_MAX) throw new Error('DEMASIADOS INTENTOS. ESPERA ' + MINUTOS_BLOQUEO + ' MINUTOS.');
+  var fallos = Number(cache.get('FALLOS_PIN') || 0);
+  if (fallos >= INTENTOS_MAX) throw new Error('DEMASIADOS INTENTOS. ESPERA ' + MINUTOS_BLOQUEO + ' MINUTOS.');
 
-  var u = usuarios_().filter(function (x) { return x.nombre === nombre; })[0];
-  if (!u || !u.pin || u.pin !== hashPin_(pin)) {
-    cache.put(claveIntentos, String(intentos + 1), MINUTOS_BLOQUEO * 60);
+  // El nombre ya no hace falta; si llega (app antigua), tiene que cuadrar.
+  nombre = String(nombre || '').toUpperCase().trim();
+  var cifrado = hashPin_(pin);
+  var u = usuarios_().filter(function (x) {
+    return x.pin && x.pin === cifrado && (!nombre || x.nombre === nombre);
+  })[0];
+
+  if (!u) {
+    cache.put('FALLOS_PIN', String(fallos + 1), MINUTOS_BLOQUEO * 60);
+    if (fallos + 1 >= INTENTOS_MAX) avisarBloqueo_();
     throw new Error('PIN INCORRECTO');
   }
-  cache.remove(claveIntentos);
+  cache.remove('FALLOS_PIN');
 
   var token = Utilities.getUuid();
-  setProp_('SESION_' + token, JSON.stringify({ nombre: nombre, caduca: Date.now() + DIAS_SESION * 864e5 }));
-  registrar_(nombre, 'ENTRA EN LA APP', '');
-  return { token: token, nombre: nombre };
+  setProp_('SESION_' + token, JSON.stringify({ nombre: u.nombre, caduca: Date.now() + DIAS_SESION * 864e5 }));
+  registrar_(u.nombre, 'ENTRA EN LA APP', '');
+  return { token: token, nombre: u.nombre };
+}
+
+/** Nombres de las personas que comparten PIN (no debería haber ninguna). */
+function pinsRepetidos_() {
+  var vistos = {}, repetidos = [];
+  usuarios_().forEach(function (u) {
+    if (!u.pin) return;
+    if (vistos[u.pin]) repetidos.push(vistos[u.pin] + ' y ' + u.nombre);
+    else vistos[u.pin] = u.nombre;
+  });
+  return repetidos;
 }
 
 function usuarioDeToken_(token) {
@@ -697,6 +718,20 @@ function avisar_(lista) {
   var correos = correosDeAviso_();
   if (correos) MailApp.sendEmail(correos, NOMBRE_APP + ': ' + lista.length + ' AYUDAS NUEVAS', texto);
   enviarTelegram_(texto);
+}
+
+/** Avisa de que alguien está probando PIN: la entrada queda cerrada un rato. */
+function avisarBloqueo_() {
+  var texto = '⚠️ APP-SUBVENCIONES\n' + INTENTOS_MAX + ' PIN INCORRECTOS SEGUIDOS. LA ENTRADA QUEDA CERRADA ' +
+    MINUTOS_BLOQUEO + ' MINUTOS. SI NO HABÉIS SIDO VOSOTROS, AVISAD A JOSÉ.';
+  registrar_('SERVIDOR', 'BLOQUEO POR PIN', INTENTOS_MAX + ' FALLOS');
+  try {
+    var correos = correosDeAviso_();
+    if (correos) MailApp.sendEmail(correos, NOMBRE_APP + ': ENTRADA BLOQUEADA', texto);
+    enviarTelegram_(texto);
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 /** Menú: manda un aviso de prueba por correo y por Telegram. */
@@ -940,6 +975,7 @@ function verEstado() {
   });
   var usuarios = usuarios_();
   var sinPin = usuarios.filter(function (u) { return !u.pin; }).map(function (u) { return u.nombre; });
+  var repetidos = pinsRepetidos_();
   var url = '';
   try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
 
@@ -954,6 +990,7 @@ function verEstado() {
     'Último fallo de Telegram: ' + (getProp_(PROP.TELEGRAM_ERROR) || '—'),
     '',
     'Usuarios activos: ' + usuarios.length + (sinPin.length ? ' (⚠️ sin PIN: ' + sinPin.join(', ') + ')' : ''),
+    'PIN repetidos: ' + (repetidos.length ? '⚠️ ' + repetidos.join(' · ') + ' (cada persona necesita uno distinto)' : '✅ ninguno'),
     'Ayudas en la hoja: ' + ayudas.length
   ];
   Object.keys(cuenta).sort().forEach(function (k) { lineas.push('  · ' + k + ': ' + cuenta[k]); });
@@ -970,7 +1007,7 @@ function crearLeeme_() {
     [''],
     ['PESTAÑAS'],
     ['AYUDAS: una fila por convocatoria. ESTADO, EMPRESA y NOTAS se cambian desde la app o aquí a mano.'],
-    ['USUARIOS: quién entra en la app. Escribe NOMBRE y un PIN de 4 números; el PIN se oculta solo. NO en ACTIVO para quitar a alguien.'],
+    ['USUARIOS: quién entra en la app. NOMBRE y un PIN de 4 números, DISTINTO para cada persona: en la app se entra sólo con el PIN. El PIN se oculta solo. NO en ACTIVO para quitar a alguien.'],
     ['REGISTRO: quién cambió qué y cuándo. No hace falta tocarla.'],
     ['AJUSTES: correo de los avisos y hora de la búsqueda. ULTIMA_BUSQUEDA no se toca.'],
     [''],
