@@ -15,15 +15,15 @@ el seguimiento de plazos y solicitudes.
 | Carpeta | Qué es |
 |---|---|
 | `web/` | La aplicación (HTML, CSS y JavaScript, sin dependencias). Se publica en GitHub Pages. |
-| `backend/` | El servidor en Google Apps Script: usuarios con PIN, lectura y escritura de la hoja, búsqueda diaria y avisos. |
-| `instalacion/CODIGO_COMPLETO.gs` | Todo el servidor en un solo archivo para pegar en Apps Script. Se genera con `node tools/empaquetar.js`. |
+| `apps-script/` | El servidor en Google Apps Script, por partes (00_Config, 01_Datos, 02_Buscador…): usuarios con PIN, hoja, búsqueda diaria, avisos e instalación. |
+| `instalacion/APP-SUBVENCIONES.gs` | **Todo el servidor en un solo fichero** para pegar en Apps Script. Se genera con `node tools/generar-fichero-unico.mjs`. |
 | `docs/INSTALACION.md` | Guía de instalación paso a paso (una sola vez). |
-| `tools/` | Utilidades: probar el buscador desde un ordenador y empaquetar el servidor. |
+| `tools/` | Utilidades: probar el buscador desde un ordenador y generar el fichero único del servidor. |
 
 ## DE DÓNDE SALEN LAS AYUDAS
 
 De la **Base de Datos Nacional de Subvenciones** (BDNS, infosubvenciones.es), donde publican Estado,
-Gobierno de Canarias, Cabildo de Tenerife y ayuntamientos. El buscador (`backend/Buscador.gs`):
+Gobierno de Canarias, Cabildo de Tenerife y ayuntamientos. El buscador (`apps-script/02_Buscador.gs`):
 
 1. Revisa todo lo publicado para Canarias y Tenerife, y busca por temas en lo estatal.
 2. Se queda con lo que toca a la zona (Estado, Canarias, Cabildo de Tenerife, Arico, Granadilla).

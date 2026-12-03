@@ -1,11 +1,12 @@
 /**
- * BUSCADOR DE SUBVENCIONES
+ * Buscador de subvenciones.
+ *
  * Consulta la Base de Datos Nacional de Subvenciones (BDNS, infosubvenciones.es),
  * se queda con lo que puede interesar a una explotación agrícola y a una
  * comercializadora de Tenerife y lo clasifica por temas.
  *
  * Este archivo no depende de Google: se puede probar en un ordenador con
- * tools/probar-buscador.js. En Google Apps Script usa UrlFetchApp.
+ * tools/probar-buscador.js. En Google Apps Script usa UrlFetchApp (ver 04_Ayudas.gs).
  */
 
 var BDNS_API = 'https://www.infosubvenciones.es/bdnstrans/api';

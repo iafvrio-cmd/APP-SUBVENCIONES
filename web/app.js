@@ -1,5 +1,5 @@
 /* APP SUBVENCIONES · aplicación web (funciona sin conexión)
- * Datos: hoja de Google a través de Google Apps Script (backend/Codigo.gs).
+ * Datos: hoja de Google a través de Google Apps Script (instalacion/APP-SUBVENCIONES.gs).
  * Todo se guarda también en el móvil: si no hay cobertura se sigue trabajando
  * y los cambios se envían solos al volver la conexión. */
 (function () {
@@ -66,7 +66,7 @@
   function api(accion, datos, espera) {
     if (S.demo) return Promise.reject(new Error('MODO DEMOSTRACIÓN'));
     if (!S.servidor) return Promise.reject(new Error('FALTA LA DIRECCIÓN DEL SERVIDOR'));
-    var cuerpo = Object.assign({ accion: accion, token: S.sesion && S.sesion.token }, datos || {});
+    var cuerpo = Object.assign({ action: accion, token: S.sesion && S.sesion.token }, datos || {});
     var ctrl = window.AbortController ? new AbortController() : null;
     var t = ctrl && setTimeout(function () { ctrl.abort(); }, espera || 25000);
     return fetch(S.servidor, { method: 'POST', body: JSON.stringify(cuerpo), signal: ctrl && ctrl.signal, redirect: 'follow' })

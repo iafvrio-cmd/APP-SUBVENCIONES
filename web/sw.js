@@ -1,5 +1,5 @@
 /* Guarda la app en el móvil para que abra al instante y funcione sin cobertura. */
-var VERSION = 'subvenciones-v1';
+var VERSION = 'subvenciones-v2';
 var ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'demo.json',
   'icons/icono-180.png', 'icons/icono-192.png', 'icons/icono-512.png', 'img/logo-rio.png', 'img/logo-salitrero.png'];
 

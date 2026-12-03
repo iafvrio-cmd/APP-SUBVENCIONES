@@ -1,7 +1,7 @@
 // Prueba el buscador en un ordenador: node tools/probar-buscador.js 2026-09-01 salida.json
 const { execFileSync } = require('child_process');
 const fs = require('fs');
-const B = require('../backend/Buscador.gs');
+const B = require('../apps-script/02_Buscador.gs');
 const desde = new Date((process.argv[2] || new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)) + 'T00:00:00');
 const http = (url) => {
   for (let i = 0; i < 3; i++) {
